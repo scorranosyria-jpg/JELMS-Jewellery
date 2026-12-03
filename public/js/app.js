@@ -769,7 +769,7 @@
     }
     renderHeader();
     if (promotionPercent()) {
-      $('#site-header').insertAdjacentHTML('beforeend', '<div class="christmas-sale-banner">Christmas Sale · 40% off everything until 26 December · Automatically applied ♡</div>');
+      $('#site-header').insertAdjacentHTML('beforeend', '<div class="christmas-sale-banner">Christmas Sale · 40% off everything until 26 December ♡</div>');
       var refreshAfterExpiry = function () {
         if (!promotionPercent()) location.reload();
       };
