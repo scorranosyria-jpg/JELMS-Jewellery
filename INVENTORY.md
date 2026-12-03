@@ -1,0 +1,3 @@
+# JELMS inventory
+
+Edit `inventory.json` in the main branch to update availability. Use `0` for sold out, a positive whole number for the current manually maintained stock, or `null` for untracked stock. The shop reads this file from the server after deployment; the server also rejects checkout requests above the configured quantity. Existing Stripe sessions already opened before a change are not automatically cancelled. Sales do not automatically decrement this file, and stock is not reserved across concurrent purchases. Update counts manually after online and in-person sales. Do not put secrets in the file.

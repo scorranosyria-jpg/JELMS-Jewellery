@@ -2,6 +2,7 @@ const express = require('express');
 const Stripe = require('stripe');
 const path = require('node:path');
 const prices = require('./stripe-prices.json');
+const inventory = require('./inventory.json');
 const { notifyPaidOrder } = require('./order-email');
 
 // Server-only configuration. Never expose these secrets through browser JavaScript.
@@ -70,6 +71,11 @@ function createApp({
 
   app.use(express.json({ limit: '16kb' }));
 
+  app.get('/api/inventory', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(inventory);
+  });
+
   app.post('/api/create-checkout-session', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.get('origin') && req.get('origin') !== origin) {
@@ -85,6 +91,10 @@ function createApp({
           !Object.hasOwn(prices, item.productId) || seen.has(item.productId) ||
           !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
         return res.status(400).json({ error: 'Your basket contains an invalid item or quantity (maximum 99 per item).' });
+      }
+      const stock = inventory[item.productId];
+      if (Number.isSafeInteger(stock) && item.quantity > stock) {
+        return res.status(409).json({ error: 'An item is sold out or the requested quantity is unavailable. Please update your basket.' });
       }
       seen.add(item.productId);
     }
