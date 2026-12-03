@@ -1679,3 +1679,9 @@ font-weight: 600;
 .quantity-row[hidden] { display: none; }
 .cart-stock-warning { color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; }
 .shop-sold-out-banner { padding: 12px 20px; background: var(--color-accent); color: var(--color-text); text-align: center; font-family: var(--font-body); font-weight: 500; }
+
+/* Christmas sale: original price and automatic discount */
+.sale-original { font-size: .75em; font-weight: 500; color: #76706e; text-decoration: line-through; white-space: nowrap; }
+.sale-current { color: #795022; font-weight: 700; white-space: nowrap; }
+.christmas-sale-banner { padding: 10px 16px; background: var(--color-accent); color: var(--color-text); font-family: var(--font-body); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
+.sale-cart-note { font-size: var(--fs-xs); color: var(--color-text); margin: 0 0 var(--sp-xs); }

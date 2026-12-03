@@ -18,6 +18,21 @@
   var CONTENT = window.JELMS_CONTENT;
   var CART_KEY = 'jelms_cart_v1';
   var inventory = {};
+  var promotion = null;
+
+  function promotionPercent() {
+    return promotion && Date.now() < promotion.expiresAt ? promotion.percent : 0;
+  }
+
+  function salePrice(price) {
+    if (!Number.isFinite(price)) return null;
+    return Math.round(Math.round(price * 100) * (100 - promotionPercent()) / 100) / 100;
+  }
+
+  function priceHtml(price, currency) {
+    if (!Number.isFinite(price) || !promotionPercent()) return escapeHtml(formatPrice(price, currency));
+    return '<s class="sale-original">' + escapeHtml(formatPrice(price, currency)) + '</s> <span class="sale-current">' + escapeHtml(formatPrice(salePrice(price), currency)) + '</span>';
+  }
 
   function stockLimit(id) {
     var stock = inventory[id];
@@ -108,6 +123,7 @@
     }
     renderCartBadge();
     renderCartPanelContents();
+    if (document.body.getAttribute('data-page') === 'cart') initCartPage();
   }
 
   function addToCart(productId, quantity) {
@@ -171,7 +187,7 @@
   function getSubtotal() {
     if (getCartLines().some(function (line) { return !Number.isFinite(line.product.price); })) return null;
     return getCartLines().reduce(function (sum, line) {
-      return sum + line.product.price * line.quantity;
+      return sum + Math.round(salePrice(line.product.price) * 100) * line.quantity / 100;
     }, 0);
   }
 
@@ -301,6 +317,7 @@
       var currency = lines[0].product.currency;
       footerHtml =
         '<div class="cart-panel__footer">' +
+        (promotionPercent() ? '<p class="sale-cart-note">40% Christmas discount included</p>' : '') +
         '<div class="cart-subtotal-row"><span>' + escapeHtml(cc.subtotalLabel) + '</span><span>' +
         formatPrice(subtotal, currency) +
         '</span></div>' +
@@ -330,7 +347,7 @@
       '<span class="cart-item__name">' + escapeHtml(p.name) + '</span>' +
       (line.quantity > stockLimit(p.id) ? '<span class="cart-stock-warning">' + (soldOut(p.id) ? 'Sold out — please remove' : 'Not enough stock — please reduce quantity') + '</span>' : '') +
       (!soldOut(p.id) && p.availabilityNote ? '<span class="cart-stock-warning">' + escapeHtml(p.availabilityNote) + '</span>' : '') +
-      '<span class="cart-item__price">' + formatPrice(p.price, p.currency) + '</span>' +
+      '<span class="cart-item__price">' + priceHtml(p.price, p.currency) + '</span>' +
       '<div class="cart-item__qty-row">' +
       '<button class="cart-item__step" data-action="decrease" aria-label="Menge verringern">&minus;</button>' +
       '<span class="cart-item__qty-value">' + line.quantity + '</span>' +
@@ -338,7 +355,7 @@
       '</div>' +
       '<button class="cart-item__remove" data-action="remove">Entfernen</button>' +
       '</div>' +
-      '<span class="cart-item__total">' + formatPrice(Number.isFinite(p.price) ? p.price * line.quantity : null, p.currency) + '</span>' +
+      '<span class="cart-item__total">' + priceHtml(Number.isFinite(p.price) ? p.price * line.quantity : null, p.currency) + '</span>' +
       '</div>'
     );
   }
@@ -388,7 +405,7 @@
       '</a>' +
       '<div class="product-card__body">' +
       '<a class="product-card__name" href="' + detailHref + '">' + escapeHtml(product.name) + '</a>' +
-      '<span class="product-card__price">' + formatPrice(product.price, product.currency) + '</span>' +
+      '<span class="product-card__price">' + priceHtml(product.price, product.currency) + '</span>' +
       '<button class="btn btn-primary" data-add-to-cart="' + escapeHtml(product.id) + '"' + (soldOut(product.id) ? ' disabled' : '') + '>' +
       (soldOut(product.id) ? 'Sold out' : escapeHtml(CONTENT.cartContent.addToCartLabel)) +
       '</button>' +
@@ -546,7 +563,7 @@
     }
 
     $('#detail-name').textContent = product.name;
-    $('#detail-price').textContent = formatPrice(product.price, product.currency);
+    $('#detail-price').innerHTML = priceHtml(product.price, product.currency);
     $('#detail-description').textContent = product.description;
 
     var qtyValueEl = $('#detail-qty-value');
@@ -612,7 +629,7 @@
         return;
       }
       var subtotal = getSubtotal();
-      $('#cart-page-subtotal-label').textContent = cc.subtotalLabel;
+      $('#cart-page-subtotal-label').textContent = cc.subtotalLabel + (promotionPercent() ? ' (−40%)' : '');
       $('#cart-page-subtotal-value').textContent = formatPrice(subtotal, freshLines[0].product.currency);
     }
     renderSummary();
@@ -621,10 +638,7 @@
     $('#cart-page-checkout').textContent = cc.checkoutLabel;
     $('#cart-page-checkout').setAttribute('href', cc.checkoutHref);
 
-    // Wenn im Panel/auf dieser Seite Menge geändert wird, Summary aktualisieren
-    itemsEl.addEventListener('click', function () {
-      setTimeout(renderSummary, 0);
-    });
+    // saveCart re-renders the cart page when quantities change.
   }
 
   function initAboutPage() {
@@ -725,7 +739,7 @@
       var response = await fetch('/api/create-checkout-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: getCart() })
+        body: JSON.stringify({ items: getCart(), promotionPercent: promotion ? promotion.percent : 0 })
       });
       var result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Checkout could not be started.');
@@ -746,12 +760,23 @@
 
   document.addEventListener('DOMContentLoaded', async function () {
     try {
-      var response = await fetch('/api/inventory', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
-      if (response.ok) inventory = await response.json();
+      await Promise.allSettled([
+        fetch('/api/inventory', { cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(async function (response) { if (response.ok) inventory = await response.json(); }),
+        fetch('/api/promotion', { cache: 'no-store', signal: AbortSignal.timeout(4000) }).then(async function (response) { if (response.ok) promotion = await response.json(); })
+      ]);
     } catch (error) {
       // Keep the shop browsable; the server always checks stock before checkout.
     }
     renderHeader();
+    if (promotionPercent()) {
+      $('#site-header').insertAdjacentHTML('beforeend', '<div class="christmas-sale-banner">Christmas Sale · 40% off everything until 26 December · Automatically applied ♡</div>');
+      var refreshAfterExpiry = function () {
+        if (!promotionPercent()) location.reload();
+      };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshAfterExpiry(); });
+      // Recheck periodically so tabs left open return to regular prices as well.
+      setInterval(refreshAfterExpiry, 30000);
+    }
     if (CONTENT.products.length && CONTENT.products.every(function (p) { return soldOut(p.id); })) {
       $('#site-header').insertAdjacentHTML('beforeend', '<div class="shop-sold-out-banner">We’re sold out! Thank you for all your love and support. ♡</div>');
     }

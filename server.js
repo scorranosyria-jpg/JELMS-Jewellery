@@ -3,6 +3,12 @@ const Stripe = require('stripe');
 const path = require('node:path');
 const prices = require('./stripe-prices.json');
 const inventory = require('./inventory.json');
+
+// Christmas offer: through 26 December 2026 (Swiss time).
+const christmasPromotion = { id: 'promo_1UhdYE4KHGEOjCo9pteizRCU', percent: 40, expiresAt: 1798326000000 };
+function activePromotion() {
+  return Date.now() < christmasPromotion.expiresAt ? christmasPromotion : null;
+}
 const { notifyPaidOrder } = require('./order-email');
 
 // Server-only configuration. Never expose these secrets through browser JavaScript.
@@ -76,6 +82,12 @@ function createApp({
     res.json(inventory);
   });
 
+  app.get('/api/promotion', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const promo = activePromotion();
+    res.json(promo ? { percent: promo.percent, expiresAt: promo.expiresAt } : null);
+  });
+
   app.post('/api/create-checkout-session', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.get('origin') && req.get('origin') !== origin) {
@@ -103,6 +115,10 @@ function createApp({
     }
     try {
       // Product IDs and quantities come from the cart. Prices come ONLY from this server.
+      const promo = activePromotion();
+      if (req.body.promotionPercent && req.body.promotionPercent !== (promo ? promo.percent : 0)) {
+        return res.status(409).json({ error: 'The promotion has changed. Please refresh the shop to see current prices.' });
+      }
       const session = await stripe.checkout.sessions.create({
         // JELMS accepts cards (including Apple Pay where available) and TWINT only.
         // Explicitly disable Link and exclude other payment methods.
@@ -116,7 +132,7 @@ function createApp({
         "automatic_tax": {
           "enabled": false
         },
-        "allow_promotion_codes": true,
+        ...(promo ? { discounts: [{ promotion_code: promo.id }] } : { allow_promotion_codes: true }),
         "submit_type": "auto",
         "shipping_address_collection": {
           "allowed_countries": [
