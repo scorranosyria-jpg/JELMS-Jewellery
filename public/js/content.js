@@ -102,13 +102,14 @@ window.JELMS_CONTENT = {
     "id": "sunset-charm-bracelet-set",
     "slug": "sunset-charm-bracelet-set",
     "name": "Sunset Charm Bracelet Set - Summer Collection",
+    "availabilityNote": "Only available in pink",
     "category": "bracelets",
     "price": 10,
     "currency": "CHF",
     "images": [
       "images/Final pictures/Braclets/Summertime collection.jpg"
     ],
-    "description": "Warm sunset-inspired colours make this bracelet set an easy way to brighten your summer outfits. Wear the coordinated pieces together or let one add a subtle pop of colour."
+    "description": "This bracelet set is currently only available in pink. Wear the coordinated pieces together or let one add a subtle pop of colour. The orange version shown in the photo is no longer available."
   },
   {
     "id": "ivory-glow-bracelet-set",

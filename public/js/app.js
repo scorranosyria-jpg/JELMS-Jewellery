@@ -27,7 +27,9 @@
   function soldOut(id) { return stockLimit(id) === 0; }
 
   function availabilityBadge(id) {
-    return soldOut(id) ? '<span class="stock-badge">SOLD OUT</span>' : '';
+    if (soldOut(id)) return '<span class="stock-badge">SOLD OUT</span>';
+    var product = findProductById(id);
+    return product && product.availabilityNote ? '<span class="stock-badge">' + escapeHtml(product.availabilityNote.toUpperCase()) + '</span>' : '';
   }
 
   function showStockWarning() {
@@ -327,6 +329,7 @@
       '<div class="cart-item__info">' +
       '<span class="cart-item__name">' + escapeHtml(p.name) + '</span>' +
       (line.quantity > stockLimit(p.id) ? '<span class="cart-stock-warning">' + (soldOut(p.id) ? 'Sold out — please remove' : 'Not enough stock — please reduce quantity') + '</span>' : '') +
+      (!soldOut(p.id) && p.availabilityNote ? '<span class="cart-stock-warning">' + escapeHtml(p.availabilityNote) + '</span>' : '') +
       '<span class="cart-item__price">' + formatPrice(p.price, p.currency) + '</span>' +
       '<div class="cart-item__qty-row">' +
       '<button class="cart-item__step" data-action="decrease" aria-label="Menge verringern">&minus;</button>' +
@@ -534,8 +537,10 @@
       showImage(0);
     }
     renderGallery();
-    if (soldOut(product.id)) {
+    if (soldOut(product.id) || product.availabilityNote) {
       $('.product-gallery__main').insertAdjacentHTML('beforeend', availabilityBadge(product.id));
+    }
+    if (soldOut(product.id)) {
       $('.quantity-row').hidden = true;
       $('#detail-add-to-cart').disabled = true;
     }
